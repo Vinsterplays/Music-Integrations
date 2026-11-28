@@ -74,8 +74,8 @@ public:
     struct ThumbnailUpdateEvent : Event<ThumbnailUpdateEvent, bool(std::vector<uint8_t>), std::string> {
         using Event::Event;
     };
-    struct PlaybackUpdateEvent : ThreadSafeEvent<PlaybackUpdateEvent, bool(bool status), std::string> {
-        using ThreadSafeEvent::ThreadSafeEvent;
+    struct PlaybackUpdateEvent : Event<PlaybackUpdateEvent, bool(bool status), std::string> {
+        using Event::Event;
     };
     struct RateLimitUpdate : Event<RateLimitUpdate, bool(), std::string> {
         using Event::Event;

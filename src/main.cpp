@@ -174,19 +174,6 @@ class $modify(FMODAudioEngine) {
     }
 };
 
-class $modify(CCScene) {
-    int getHighestChildZ() {
-        if(auto mco = CCScene::get()->getChildByType<MusicControlOverlay>(0)) {
-            mco->setZOrder(0);
-            int result = CCScene::getHighestChildZ();
-            result > 130 ? mco->setZOrder(result) : mco->setZOrder(130);
-            return result;
-        } else {
-            return CCScene::getHighestChildZ();
-        }
-    }
-};
-
 class $modify(LevelEditorLayer) {
     void onPlaytest() {        
         LevelEditorLayer::onPlaytest();
@@ -214,8 +201,8 @@ class $modify(LevelEditorLayer) {
 };
 
 class $modify(PlayLayer) {
-    bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
-        if (!PlayLayer::init(level, useReplay, dontCreateObjects)) return false;
+    bool init(GJGameLevel* level, bool dontCreateObjects) {
+        if (!PlayLayer::init(level, dontCreateObjects)) return false;
         if (!Mod::get()->getSavedValue<bool>("autoEnabled")) return true;
         auto& pbm = PlaybackManager::get();
         pbm.control(false);

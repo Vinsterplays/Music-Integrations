@@ -1,12 +1,12 @@
 {
-	"geode": "5.11.1",
+	"geode": "6.0.0",
 	"gd": {
-		"win": "2.2081",
-		"mac": "2.2081"
+		"win": "2.2091",
+		"mac": "2.2091"
 	},
 	"id": "vinsterplays.music_integrations",
 	"name": "Music Integrations",
-	"version": "v2.1.0-beta",
+	"version": "v2.1.0",
 	"developer": "Vinsterplays",
 	"description": "Control YT/Spotify without tabbing out.",
 	"repository": "https://github.com/Vinsterplays/Music-Integrations",
