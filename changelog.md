@@ -1,3 +1,6 @@
+# 2.1.1
+- Fix issues with manual playback dectection (this would cause the mod to unpause music that it didn't pause)
+
 # 2.1.0
 - Rewrite spotify backend (Windows users unaffected)
 - Overlay now uses Geode's built in label class (more consistent labels)

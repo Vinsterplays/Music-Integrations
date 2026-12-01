@@ -38,6 +38,10 @@ protected:
     std::chrono::steady_clock::time_point m_lastControlDecay{};
     bool spotifyRegisterControl();
 
+    std::chrono::steady_clock::time_point m_lastAutoPause{};
+    void markAutoPaused();
+    void onObservedPlaying(std::chrono::steady_clock::time_point observedAt);
+
     bool spotifyCanRequest(bool isPoll);
     void spotifyOnSuccess();
     void spotifyOnError(std::string_view reason);

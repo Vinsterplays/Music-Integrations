@@ -98,7 +98,9 @@ bool PlaybackManager::getMediaManager() {
                     auto status = *playbackStatus;
                     if (status == lastStatus) return;
                     lastStatus = status;
-                    PlaybackUpdateEvent("playback-update"_spr).send(status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing);
+                    bool playing = status == GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing;
+                    if (playing) onObservedPlaying(std::chrono::steady_clock::now());
+                    PlaybackUpdateEvent("playback-update"_spr).send(playing);
                 });
             });
 
@@ -214,12 +216,28 @@ void PlaybackManager::isPlaybackActive(std::function<void(bool)> callback) {
     }
 }
 
+void PlaybackManager::markAutoPaused() {
+    m_active = true;
+    m_lastAutoPause = std::chrono::steady_clock::now();
+}
+
+void PlaybackManager::onObservedPlaying(std::chrono::steady_clock::time_point observedAt) {
+    if (!m_active) return;
+    if (observedAt < m_lastAutoPause + std::chrono::seconds(2)) return;
+    log::debug("Playback resumed externally, auto mode will not resume it");
+    m_active = false;
+}
+
 bool PlaybackManager::control(bool play) {
     if (!isWindows()) {
         if (!Mod::get()->getSavedValue<bool>("hasAuthorized")) return false;
 
         std::string token = Mod::get()->getSavedValue<std::string>("spotify-token", "");
         if (token.empty()) { return false; }
+        if (play) {
+            if (!m_active) return false;
+            m_active = false;
+        }
         PlaybackManager::get().spotifyControlRequest(token, 0, play);
         return true;
     } else {
@@ -227,7 +245,15 @@ bool PlaybackManager::control(bool play) {
         if (!m_mediaManager || m_immune) return false;
         auto session = m_mediaManager.GetCurrentSession();
         if (!session) return false;
-        play ? session.TryPlayAsync() : session.TryPauseAsync();
+        if (play) {
+            if (!m_active) return false;
+            m_active = false;
+            session.TryPlayAsync();
+        } else {
+            if (getPlaybackStatus(session) != GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing) return false;
+            markAutoPaused();
+            session.TryPauseAsync();
+        }
         #endif
         return true;
     }
@@ -254,6 +280,7 @@ bool PlaybackManager::skip(bool direction) {
 }
 
 bool PlaybackManager::toggleControl() {
+    m_active = false;
     if (!isWindows()) {
         if (!Mod::get()->getSavedValue<bool>("hasAuthorized")) return false;
 
@@ -454,6 +481,7 @@ void PlaybackManager::spotifyControlRequest(std::string token, int retryCount, b
                 PlaybackUpdateEvent("playback-update"_spr).send(play);
                 return;
             }
+            if (!play) markAutoPaused();
             std::string token = Mod::get()->getSavedValue<std::string>("spotify-token", "");
             if (token.empty()) return;
             spotifyControlRequest(token, 0, play, false);
@@ -615,9 +643,10 @@ void PlaybackManager::spotifyGetPlaybackInfo(std::string token, int retryCount) 
     auto req = web::WebRequest();
     req.header("Authorization", fmt::format("Bearer {}", token));
     
+    auto requestStart = std::chrono::steady_clock::now();
     m_pollListener.spawn(
         req.get("https://api.spotify.com/v1/me/player/currently-playing", geode::getMod()),
-        [this, retryCount, token](web::WebResponse value) {
+        [this, retryCount, token, requestStart](web::WebResponse value) {
             auto code = value.code();
             
             if (spotifyHandleRateLimit(value)) return;
@@ -658,7 +687,9 @@ void PlaybackManager::spotifyGetPlaybackInfo(std::string token, int retryCount) 
             }
             
             if (root.contains("is_playing")) {
-                PlaybackUpdateEvent("playback-update"_spr).send(root["is_playing"].asBool().unwrapOr(false));
+                bool playing = root["is_playing"].asBool().unwrapOr(false);
+                if (playing) onObservedPlaying(requestStart);
+                PlaybackUpdateEvent("playback-update"_spr).send(playing);
             }
             
             if (!root.contains("item")) {
